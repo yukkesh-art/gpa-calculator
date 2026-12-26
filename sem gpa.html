@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Grade Command</title>
+<meta name="claude:search" content="Grade calculator for SVCE Semester 1 students. Enter internal and semester marks to see totals, grades, target scores, GPA and CGPA on one calm page in a forest green, sand and ivory colour scheme.">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f1e1;--card:#fffcf0;--ink:#17201c;--mut:#5d6258;--line:#e4dbc3;--acc:#2f5d4e;--btn:#17201c;--btnt:#fbf7e9;--glow:#f6f1e1;--bad:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101512;--card:#19201c;--ink:#f4efdf;--mut:#abb0a3;--line:#303b34;--acc:#d6b676;--btn:#f4efdf;--btnt:#17201c;--glow:#101512;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101512;--card:#19201c;--ink:#f4efdf;--mut:#abb0a3;--line:#303b34;--acc:#d6b676;--btn:#f4efdf;--btnt:#17201c;--glow:#101512;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,var(--glow),var(--bg) 460px) no-repeat,var(--bg);color:var(--ink);font:15px/1.55 'Plus Jakarta Sans',system-ui,sans-serif}
+main{max-width:740px;margin:auto;padding:24px 16px}h1,h2,h3{margin:0;line-height:1.3;letter-spacing:-.02em}h1{font-size:32px;font-weight:800}h2{margin:28px 0 10px;font-size:20px}h3{font-size:18px}
+.top,.c{border-radius:18px;padding:20px;margin-bottom:16px}
+.c{background:var(--card);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.top{display:flex;flex-wrap:wrap;gap:40px;color:#fbf7e9;background:linear-gradient(120deg,var(--p1),var(--p2));box-shadow:none}.top b{color:var(--hi);display:block;font-size:44px;font-weight:800;line-height:1.2}
+small{color:var(--mut)}.top small{color:#d9dccb}
+.f{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0}label{flex:1 1 150px;font-weight:600;font-size:14px}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px}input{display:block;width:100%;margin-top:4px}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{cursor:pointer;background:var(--btn);border-color:var(--btn);color:var(--btnt);font-weight:600}button:hover{opacity:.85}
+fieldset{border:0;border-top:1px solid var(--line);margin:14px 0 0;padding:6px 0 0}legend{font-weight:700;color:var(--acc);padding:0 8px 0 0}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden;margin:6px 0 12px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--b1),var(--b2));width:0;transition:width .3s}
+summary{cursor:pointer;font-weight:700}
+.bad{color:var(--bad)}table{width:100%;border-collapse:collapse}td,th{text-align:left;border-bottom:1px solid var(--line);padding:6px}
+:root{--p1:#121d1a;--p2:#23423a;--hi:#e6cf9a;--b1:#2f6b57;--b2:#c9a45c}
+</style></head><body><main>
+<h1>Grade Command</h1><p>Enter your marks. Grades and GPA update as you type.</p>
+<div class="top"><div><small>Semester 1 GPA</small><b id="gpa">–</b><small id="count"></small></div><div><small>CGPA</small><b id="cgpa">–</b></div></div>
+<div id="subs"></div>
+<h2>Previous semesters</h2><div class="c"><small>Add these from Semester 2 onwards, to include them in your CGPA.</small><div id="past"></div><button id="add">Add a semester</button></div>
+<details class="c"><summary>Grade table</summary><table id="ref"></table><p>Attendance marks: above 80% up to 84% gives 1, up to 88% gives 2, up to 92% gives 3, up to 96% gives 4, up to 100% gives 5. 80% or below gives 0.</p></details>
+<button id="csv">Export CSV</button> <button id="reset">Clear all marks</button> <span id="msg" role="status"></span>
+</main>
+<script>
+const GR=[['S',91,10],['A+',81,9],['A',71,8],['B+',66,7],['B',61,6.5],['C+',56,6],['C',50,5],['U',0,0]];
+const SUBS=[['HS26151','Tamil Language and Heritage','Internal only',1],['HS26152','Communicative English','Theory',3],['MA26157','Algebra and Calculus','Theory',3],['CY26153','Applied Chemistry','Theory',3],['CS26101','Computer Programming I','Theory',3],['ME26150','CAD-Based Engineering Graphics','Practical',1.5],['CS26111','Computer Programming Lab I','Practical',1.5],['CS26199','Makerspace','Practical',1.5]];
+// [label, maximum, group]. Assignments are out of 40 and count 30% of each FA.
+const parts=i=>i?[['FA test 1',50,'FA tests'],['FA test 2',50,'FA tests'],['Assignment 1',40,'Assignments'],['Assignment 2',40,'Assignments'],['Attendance',100,'Attendance'],['Semester exam',100,'Semester exam']]:[['FA test 1',50,'FA tests'],['FA test 2',50,'FA tests'],['Assignment',40,'Assignments'],['Attendance',100,'Attendance']];
+const att=p=>p>80?Math.min(5,Math.ceil((p-80)/4-1e-9)):0,ai=i=>i?4:3,marks=i=>S.m[i].map((x,j)=>j==ai(i)&&has(x)?att(x):x);
+const inner=v=>Math.round((v[0]*.7+v[2]*.375+v[1]*.7+v[3]*.375)*.35+1e-9)+v[4];
+const score=(i,v)=>Math.round((i?inner(v)+v[5]*.6:(v[0]+v[1])*.55+v[2]+v[3])+1e-9);
+const fresh=()=>({pct:1,def:1,def2:1,m:SUBS.map((s,i)=>i?['','',35,35]:['','',35]),t:SUBS.map(()=>'A'),past:[]});
+let S=fresh();try{const old=JSON.parse(localStorage.gc3||'{}');S=Object.assign(S,old);if(old.m&&!old.pct)S.m.forEach((m,i)=>m[i?4:3]='');if(old.m&&!old.def2)S.m.forEach((m,i)=>(i?[2,3]:[2]).forEach(j=>{if(m[j]==null||m[j]==='')m[j]=35}))}catch(e){}
+const save=()=>{try{localStorage.gc3=JSON.stringify(S)}catch(e){}};
+const $=id=>document.getElementById(id),has=x=>x!=null&&x!=='',n=x=>+x.toFixed(2);
+function result(i){const m=S.m[i];if(!parts(i).every((_,j)=>has(m[j])))return null;
+const total=score(i,marks(i));return{total,g:GR.find(g=>total>=g[1])}}
+function target(i){const t=S.t[i],min=GR.find(g=>g[0]==t)[1],P=parts(i),m=S.m[i];
+const a=ai(i),c=marks(i),fill=p=>P.map(([,max],j)=>has(c[j])?+c[j]:Math.ceil(p*(j==a?5:max)-1e-9)),best=score(i,fill(1)),open=P.map((x,j)=>j).filter(j=>!has(m[j]));
+if(!open.length)return best>=min?'Target reached.':`Short of ${t} by ${min-best} mark(s).`;
+if(best<min)return`<span class="bad">Not possible now. The highest total left is ${best}, and ${t} needs ${min}.</span>`;
+if(score(i,fill(0))>=min)return'Already secured, even with zero in what is left.';
+let k=1;while(score(i,fill(k/1000))<min)k++;const v=fill(k/1000);
+return'Need at least '+open.filter(j=>j!=a||v[j]).map(j=>j==a?`<b>${(76.01+4*v[j]).toFixed(2)}%</b> attendance`:`<b>${v[j]} / ${P[j][1]}</b> in ${P[j][0]}`).join(', ')}
+function update(){let c=0,pts=0,done=0;
+SUBS.forEach((s,i)=>{const r=result(i);
+const m=marks(i),ok=a=>a.every(j=>has(m[j]));
+$('k'+i).textContent=[ok([ai(i)])?`Attendance mark ${m[ai(i)]} / 5`:'',...(i?[ok([0,2])?`FA1 ${n(m[0]*.7+m[2]*.375)} / 50`:'',ok([1,3])?`FA2 ${n(m[1]*.7+m[3]*.375)} / 50`:'',ok([0,1,2,3,4])?`Internal ${inner(m)} / 40`:'',ok([5])?`Exam ${n(m[5]*.6)} / 60`:'']:[])].filter(Boolean).join(', ');
+$('r'+i).innerHTML=r?`Total <b>${r.total} / 100</b>, grade <b class="${r.g[0]=='U'?'bad':''}">${r.g[0]}</b>`:'Total appears when all marks are in.';
+$('b'+i).style.width=(r?r.total:0)+'%';$('n'+i).innerHTML=target(i);
+if(r){done++;if(r.g[0]!='U'){c+=s[3];pts+=s[3]*r.g[2]}}});
+$('gpa').textContent=c?(pts/c).toFixed(2):'–';$('count').textContent=`${done} of ${SUBS.length} subjects graded`;
+for(const p of S.past)if(+p[0]>0&&+p[1]>0){c+=+p[1];pts+=p[0]*p[1]}
+$('cgpa').textContent=c?(pts/c).toFixed(2):'–';save()}
+const num=(d,v,max,label)=>`<input type="number" min="0" ${max?`max="${max}"`:''} step="any" ${d} value="${has(v)?+v:''}" aria-label="${label}">`;
+function build(){
+$('subs').innerHTML=SUBS.map(([code,name,type,cr],i)=>`<section class="c"><h3>${name}</h3><small>${code}, ${type}, ${cr} credit${cr==1?'':'s'}</small>
+${[...new Set(parts(i).map(x=>x[2]))].map(g=>`<fieldset><legend>${g}</legend><div class="f">${parts(i).map(([l,max,h],j)=>h==g?`<label>${l} ${h=='Attendance'?'(%)':`(out of ${max})`}${num(`data-s="${i}" data-j="${j}"`,S.m[i][j],max,name+' '+l)}</label>`:'').join('')}</div></fieldset>`).join('')}
+<div id="k${i}"></div><div id="r${i}"></div><div class="bar"><i id="b${i}"></i></div>
+<label>Target grade <select data-t="${i}">${GR.slice(0,-1).map(g=>`<option ${g[0]==S.t[i]?'selected':''}>${g[0]}</option>`).join('')}</select></label> <div id="n${i}"></div></section>`).join('');
+$('past').innerHTML=S.past.map((p,i)=>`<div class="f"><label>GPA${num(`data-p="${i}" data-j="0"`,p[0],10,'Semester GPA')}</label><label>Credits${num(`data-p="${i}" data-j="1"`,p[1],0,'Semester credits')}</label><button data-del="${i}">Remove</button></div>`).join('');
+update()}
+$('ref').innerHTML='<tr><th>Grade<th>Total marks<th>Points</tr>'+GR.map((g,i)=>`<tr><td>${g[0]}<td>${g[0]=='U'?'below 50':g[1]+' to '+(i?GR[i-1][1]-1:100)}<td>${g[2]}`).join('');
+document.addEventListener('input',e=>{const el=e.target,d=el.dataset;
+if(d.t){S.t[d.t]=el.value;return update()}
+if(!d.j)return;const bad=el.validity.badInput||el.validity.rangeOverflow||el.validity.rangeUnderflow;
+$('msg').textContent=bad?`${el.getAttribute('aria-label')}: enter a number from 0${el.max?' to '+el.max:''}.`:'';$('msg').className='bad';
+el.style.borderColor=bad?'var(--bad)':'';
+(d.s!=null?S.m[d.s]:S.past[d.p])[d.j]=bad||el.value===''?'':+el.value;update()});
+let armed=0;
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+if(b.id=='add'){S.past.push(['','']);build()}
+if(b.dataset.del){S.past.splice(b.dataset.del,1);build()}
+if(b.id=='reset'){if(armed){S=fresh();build();b.textContent='Clear all marks';armed=0}else{armed=1;b.textContent='Press again to clear'}}
+if(b.id=='csv'){const data=['Subject,Credits,Marks entered,Total,Grade',...SUBS.map((s,i)=>{const r=result(i);return[s[1],s[3],parts(i).map(([l],j)=>l+' '+(S.m[i][j]??'')).join('; '),r?r.total:'',r?r.g[0]:''].join(',')})].join('\n'),filename='grade-command.csv';
+try{const dl=await window.claude?.use?.('downloads');if(dl)await dl.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}}catch(x){$('msg').textContent='CSV was not saved. Try again.'}}});
+build();
+</script></body></html>
